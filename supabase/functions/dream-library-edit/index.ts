@@ -12,8 +12,8 @@ const allowedFields = [
 ];
 
 const allowedWorkFields = [
-  "title", "summary", "cover_url", "original_language", "work_type", "is_priority",
-  "is_read", "is_consulted", "is_owned",
+  "title", "summary", "cover_url", "original_language", "original_publication_year",
+  "work_type", "is_priority", "is_read", "is_consulted", "is_owned",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,6 +45,13 @@ function hasValidWorkStatuses(
     (!("is_consulted" in value) || typeof value.is_consulted === "boolean");
   return validNullableStatuses && validConsultedStatus &&
     (value.is_consulted !== true || value.is_read === null);
+}
+
+function hasValidOriginalPublicationYear(value: Record<string, unknown>): boolean {
+  if (!("original_publication_year" in value)) return true;
+  const year = value.original_publication_year;
+  return year === null ||
+    (typeof year === "number" && Number.isInteger(year) && year >= 1 && year <= 9999);
 }
 
 interface WorkAuthorInput {
@@ -415,7 +422,7 @@ Deno.serve(async (req) => {
     if (action === "works_list") {
       const { data: works, error: worksError } = await supabase
         .from("works")
-        .select("id, title, summary, cover_url, original_language, work_type, is_priority, is_read, is_consulted, is_owned, created_at")
+        .select("id, title, summary, cover_url, original_language, work_type, is_priority, is_read, is_consulted, is_owned, original_publication_year, created_at")
         .order("created_at", { ascending: false });
 
       if (worksError) {
@@ -1053,6 +1060,9 @@ Deno.serve(async (req) => {
           error: "Les statuts de lecture et de possession sont invalides",
         }, 400);
       }
+      if (!hasValidOriginalPublicationYear(work)) {
+        return reply({ error: "L’année de publication originale doit être un entier entre 1 et 9999" }, 400);
+      }
 
       const { data, error } = await supabase
         .from("works").insert(cleanWork(work)).select().single();
@@ -1072,6 +1082,9 @@ Deno.serve(async (req) => {
         return reply({
           error: "Les statuts de lecture et de possession sont invalides",
         }, 400);
+      }
+      if (!hasValidOriginalPublicationYear(work)) {
+        return reply({ error: "L’année de publication originale doit être un entier entre 1 et 9999" }, 400);
       }
 
       const updates = cleanWork(work);

@@ -97,6 +97,8 @@
               <option value="added-asc">Date d’ajout : ancien → récent</option>
               <option value="publication-asc">Date de publication : ancienne → récente</option>
               <option value="publication-desc">Date de publication : récente → ancienne</option>
+              <option value="original-publication-asc">Année de publication originale (croissante)</option>
+              <option value="original-publication-desc">Année de publication originale (décroissante)</option>
               <option value="rating-desc">Note personnelle : meilleure → moins bonne</option>
               <option value="rating-asc">Note personnelle : moins bonne → meilleure</option>
               <option value="tag-asc">Genre ou catégorie : A → Z</option>
@@ -165,10 +167,12 @@
             <input id="originalLanguage" maxlength="100">
           </div>
           <div>
-            <label for="workType">Type d’œuvre</label>
-            <input id="workType" maxlength="100">
+            <label for="originalPublicationYear">Année de publication originale</label>
+            <input id="originalPublicationYear" type="number" min="1" max="9999" step="1">
           </div>
         </div>
+        <label for="workType">Type d’œuvre</label>
+        <input id="workType" maxlength="100">
 
         <label class="check">
           <input id="isPriority" type="checkbox"> Prioritaire

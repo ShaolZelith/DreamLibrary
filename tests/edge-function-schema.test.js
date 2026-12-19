@@ -36,6 +36,13 @@ const consultedReadingStatusMigration = readFileSync(
   ),
   "utf8",
 );
+const originalPublicationYearMigration = readFileSync(
+  new URL(
+    "../supabase/migrations/20261219104500_add_original_publication_year.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const frontend = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 const stylesheet = readFileSync(new URL("../style.css", import.meta.url), "utf8");
@@ -108,7 +115,7 @@ test("works_list reads confirmed work, author, and tag-link columns", () => {
   assert.match(actionBlock("works_list"), /\.from\("work_tags"\)/);
   assert.match(actionBlock("works_list"), /\.from\("tags"\)/);
   assert.doesNotMatch(actionBlock("works_list"), /\.from\("tags"\)\s*\.select\([^)]*work_id/);
-  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_consulted, is_owned, created_at"\)/);
+  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_consulted, is_owned, original_publication_year, created_at"\)/);
 });
 
 test("works_detail follows edition-to-copy and work-tag foreign keys", () => {
@@ -431,7 +438,8 @@ test("reading-status writes preserve all four valid states and reject contradict
     {
       allowedWorkFields: [
         "title", "summary", "cover_url", "original_language", "work_type",
-        "is_priority", "is_read", "is_consulted", "is_owned",
+        "original_publication_year", "is_priority", "is_read", "is_consulted",
+        "is_owned",
       ],
     },
   );
@@ -461,6 +469,33 @@ test("reading-status writes preserve all four valid states and reject contradict
   assert.match(edgeFunction, /"is_read", "is_consulted", "is_owned"/);
   assert.match(consultedReadingStatusMigration, /ADD COLUMN is_consulted boolean NOT NULL DEFAULT false/);
   assert.match(consultedReadingStatusMigration, /CHECK \(NOT is_consulted OR is_read IS NULL\)/);
+});
+
+test("original publication year accepts nullable bounded integers and persists through work actions", () => {
+  const validator = edgeFunctionBlock("hasValidOriginalPublicationYear")
+    .replace(/:\s*Record<string, unknown>/g, "")
+    .replace(/\): boolean/g, ")");
+  const isValidYear = runInNewContext(`${validator}; hasValidOriginalPublicationYear`);
+  for (const year of [null, 1, 9999]) {
+    assert.equal(isValidYear({ original_publication_year: year }), true, String(year));
+  }
+  for (const year of [0, 10000, 2020.5, "1999", ""]) {
+    assert.equal(isValidYear({ original_publication_year: year }), false, String(year));
+  }
+  assert.equal(isValidYear({}), true);
+
+  assert.match(originalPublicationYearMigration, /ADD COLUMN original_publication_year integer/);
+  assert.match(originalPublicationYearMigration, /CHECK\s*\(\s*original_publication_year IS NULL OR\s*original_publication_year BETWEEN 1 AND 9999\s*\)/);
+  assert.doesNotMatch(originalPublicationYearMigration, /NOT NULL|DEFAULT|UPDATE public\.works|editions/);
+  assert.match(actionBlock("works_list"), /\.select\("[^"]*original_publication_year/);
+  assert.match(actionBlock("works_detail"), /\.from\("works"\)\.select\("\*"\)/);
+  for (const action of ["works_create", "works_update"]) {
+    assert.match(actionBlock(action), /hasValidOriginalPublicationYear\(work\)/);
+    assert.match(actionBlock(action), /cleanWork\(work\)/);
+  }
+  assert.match(edgeFunction, /"original_publication_year"/);
+  assert.match(frontend, /original_publication_year: \$\("originalPublicationYear"\)\.value === ""\s*\? null\s*:\s*Number\(\$\("originalPublicationYear"\)\.value\)/);
+  assert.match(frontend, /savedWork\.original_publication_year !== work\.original_publication_year/);
 });
 
 test("author associations use the confirmed relationship and conflict key", () => {
@@ -774,7 +809,7 @@ test("database schema errors are not converted to empty optional results", () =>
 
 test("work editor exposes every persisted business field from the schema", () => {
   const workFormFields = [
-    ["works", ["title", "summary", "cover_url", "original_language", "work_type", "is_priority", "is_read", "is_consulted", "is_owned"]],
+    ["works", ["title", "summary", "cover_url", "original_language", "original_publication_year", "work_type", "is_priority", "is_read", "is_consulted", "is_owned"]],
     ["work_authors", ["role", "position"]],
     ["editions", ["isbn", "publisher", "publication_year", "language", "format", "pages"]],
     ["copies", ["ownership_status", "location_id", "condition", "acquired_at", "notes"]],
@@ -786,6 +821,8 @@ test("work editor exposes every persisted business field from the schema", () =>
     for (const column of columns) {
       if (table === "works" && column === "is_consulted") {
         assert.match(consultedReadingStatusMigration, /ADD COLUMN is_consulted boolean NOT NULL DEFAULT false/);
+      } else if (table === "works" && column === "original_publication_year") {
+        assert.match(originalPublicationYearMigration, /ADD COLUMN original_publication_year integer/);
       } else {
         assert.equal(hasColumn(table, column), true, `${table}.${column} exists in the schema`);
       }
@@ -794,6 +831,7 @@ test("work editor exposes every persisted business field from the schema", () =>
           cover_url: "coverUrl",
           summary: "summaryEditorMount",
           original_language: "originalLanguage",
+          original_publication_year: "originalPublicationYear",
           work_type: "workType",
           is_priority: "isPriority",
         }[column] || column;
@@ -811,6 +849,14 @@ test("work editor exposes every persisted business field from the schema", () =>
   assert.match(frontend, /is_owned: selectedBoolean/);
   assert.match(frontend, /is_read: \$\("is_consulted"\)\.checked \? null : selectedBoolean/);
   assert.match(frontend, /is_consulted: \$\("is_consulted"\)\.checked/);
+  assert.match(html, /id="originalPublicationYear" type="number" min="1" max="9999" step="1"/);
+  assert.match(frontend, /\$\("originalPublicationYear"\)\.value = work\?\.original_publication_year \?\? ""/);
+  const originalGeneralField = frontend.slice(
+    frontend.indexOf('general.push(["Année de publication originale"'),
+    frontend.indexOf("const extraWorkFields", frontend.indexOf('general.push(["Année de publication originale"')),
+  );
+  assert.match(originalGeneralField, /general\.push\(\["Année de publication originale", work\.original_publication_year\]\)/);
+  assert.match(frontend, /"original_publication_year", "is_priority"/);
   assert.match(html, /id="is_consulted" type="checkbox"> Consulté/);
   const detailStatusBadges = frontend.slice(
     frontend.indexOf("const statusBadges = ["),
@@ -1024,6 +1070,8 @@ test("work list loads existing publication years and latest personal ratings", (
   assert.match(list, /personal_rating: personalRatingByWork\.get\(work\.id\) \?\? null/);
   assert.match(frontend, /created_at: work\.created_at \|\| null/);
   assert.match(frontend, /publication_year: Number\.isInteger\(work\.publication_year\)/);
+  assert.match(actionBlock("works_list"), /\.select\("[^"]*original_publication_year/);
+  assert.match(frontend, /original_publication_year: Number\.isInteger\(work\.original_publication_year\)/);
   assert.match(frontend, /personal_rating: typeof work\.personal_rating === "number"/);
 });
 
@@ -1097,6 +1145,18 @@ test("work sorting supports all criteria, missing values, and stable comparisons
   assert.deepEqual(ids(rated, "publication-desc"), ["high", "low", "unrated"]);
   assert.deepEqual(ids(rated, "rating-desc"), ["high", "low", "unrated"]);
   assert.deepEqual(ids(rated, "rating-asc"), ["low", "high", "unrated"]);
+  const originalPublicationYears = [
+    { id: "middle", original_publication_year: 1960 },
+    { id: "newest", original_publication_year: 2001 },
+    { id: "oldest", original_publication_year: 1850 },
+    { id: "unknown", original_publication_year: null }
+  ];
+  assert.deepEqual(ids(originalPublicationYears, "original-publication-asc"), [
+    "oldest", "middle", "newest", "unknown"
+  ]);
+  assert.deepEqual(ids(originalPublicationYears, "original-publication-desc"), [
+    "newest", "middle", "oldest", "unknown"
+  ]);
   assert.deepEqual(ids([
     { id: "b", title: "B", tags: [{ name: "Zèbre" }, { name: "Été" }] },
     { id: "a", title: "A", tags: [{ name: "alpha" }] },
@@ -1156,7 +1216,9 @@ test("sorting is applied after current filters without reloading the library", (
     ["a", "z"],
   );
   const sortOptions = html.slice(html.indexOf('id="workSort"'), html.indexOf("</select>", html.indexOf('id="workSort"')));
-  assert.equal((sortOptions.match(/<option\b/g) || []).length, 11);
+  assert.equal((sortOptions.match(/<option\b/g) || []).length, 13);
+  assert.match(sortOptions, /value="original-publication-asc">Année de publication originale \(croissante\)/);
+  assert.match(sortOptions, /value="original-publication-desc">Année de publication originale \(décroissante\)/);
 });
 
 test("all six work filters have visible labels within the existing grid controls", () => {
@@ -1189,7 +1251,7 @@ test("possession and reading filters expose persisted work flags", () => {
     assert.equal(schemaRow.split("|").map((field) => field.trim())[6], "YES");
   }
   assert.match(consultedReadingStatusMigration, /ADD COLUMN is_consulted boolean NOT NULL DEFAULT false/);
-  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_consulted, is_owned, created_at"\)/);
+  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_consulted, is_owned, original_publication_year, created_at"\)/);
 
   const ownershipFilter = html.slice(
     html.indexOf('id="ownershipFilter"'),

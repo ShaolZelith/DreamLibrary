@@ -249,6 +249,10 @@ function normalizeWork(work) {
     summary: work.summary || "",
     cover_url: work.cover_url || "",
     original_language: work.original_language || "",
+    original_publication_year: Number.isInteger(work.original_publication_year) &&
+      work.original_publication_year >= 1 && work.original_publication_year <= 9999
+      ? work.original_publication_year
+      : null,
     work_type: work.work_type || "",
     is_priority: Boolean(work.is_priority),
     is_read: typeof work.is_read === "boolean" ? work.is_read : null,
@@ -332,6 +336,7 @@ function detailFields(record, excluded = []) {
     publisher: "Éditeur",
     publication_year: "Année de publication",
     original_language: "Langue originale",
+    original_publication_year: "Année de publication originale",
     language: "Langue",
     format: "Format",
     pages: "Nombre de pages",
@@ -1172,10 +1177,14 @@ function renderWorkDetails(details) {
   ].filter(Boolean).join("");
   const knownWorkFields = [
     "id", "title", "summary", "cover_url", "original_language", "work_type",
-    "is_priority", "is_owned", "is_read", "is_consulted", "authors", "tags"
+    "original_publication_year", "is_priority", "is_owned", "is_read",
+    "is_consulted", "authors", "tags"
   ];
   const general = [];
   if (work.original_language) general.push(["Langue originale", work.original_language]);
+  if (work.original_publication_year !== null && work.original_publication_year !== undefined) {
+    general.push(["Année de publication originale", work.original_publication_year]);
+  }
   if (work.work_type) general.push(["Type d’œuvre", work.work_type]);
   const extraWorkFields = detailFields(work, knownWorkFields);
   const generalInfo = general.length
@@ -1385,6 +1394,16 @@ function sortWorks(items, criterion = "title-asc") {
       direction: -1,
       value: (work) => work.publication_year
     },
+    "original-publication-asc": {
+      type: "number",
+      direction: 1,
+      value: (work) => work.original_publication_year
+    },
+    "original-publication-desc": {
+      type: "number",
+      direction: -1,
+      value: (work) => work.original_publication_year
+    },
     "rating-asc": {
       type: "number",
       direction: 1,
@@ -1556,6 +1575,7 @@ function renderWorkEditor(mode, work = null, details = null) {
   $("coverUrl").value = work?.cover_url || "";
   $("summary").innerHTML = storedRichTextHTML(work?.summary || "");
   $("originalLanguage").value = work?.original_language || "";
+  $("originalPublicationYear").value = work?.original_publication_year ?? "";
   $("workType").value = work?.work_type || "";
   $("isPriority").checked = work?.is_priority === true;
   $("is_owned").checked = work?.is_owned === true;
@@ -1915,6 +1935,9 @@ document.addEventListener("submit", async (event) => {
     summary: serializeRichText($("summary").innerHTML),
     cover_url: $("coverUrl").value.trim() || null,
     original_language: $("originalLanguage").value.trim() || null,
+    original_publication_year: $("originalPublicationYear").value === ""
+      ? null
+      : Number($("originalPublicationYear").value),
     work_type: $("workType").value.trim() || null,
     is_priority: $("isPriority").checked,
     is_owned: selectedBoolean("is_owned", "is_not_owned"),
@@ -2045,10 +2068,11 @@ document.addEventListener("submit", async (event) => {
       !savedWork ||
       savedWork.is_owned !== work.is_owned ||
       savedWork.is_read !== work.is_read ||
-      savedWork.is_consulted !== work.is_consulted
+      savedWork.is_consulted !== work.is_consulted ||
+      savedWork.original_publication_year !== work.original_publication_year
     ) {
       $("editorMessage").textContent =
-        "Le livre est enregistré, mais les statuts relus ne correspondent pas aux choix envoyés. Vérifie le déploiement de l’Edge Function.";
+        "Le livre est enregistré, mais les statuts ou l’année originale relus ne correspondent pas aux choix envoyés. Vérifie le déploiement de l’Edge Function.";
       $("editorMessage").classList.add("is-error");
       return;
     }
