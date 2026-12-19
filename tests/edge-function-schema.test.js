@@ -471,6 +471,42 @@ test("theme toggle defaults to light and synchronizes accessible controls withou
   );
 });
 
+test("dark theme uses the specified blue palette for surfaces and interactions", () => {
+  const lightTheme = stylesheet.match(/^:root\s*\{([^}]*)\}/m)?.[1];
+  const darkTheme = stylesheet.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/)?.[1];
+  assert.ok(lightTheme, "light theme tokens should remain defined");
+  assert.ok(darkTheme, "dark theme tokens should remain defined");
+
+  for (const token of [
+    "--surface-hover: #36597E",
+    "--surface-hover-alt: #36597E",
+    "--accent: #284766",
+    "--accent-hover: #36597E",
+    "--active-border: #36597E",
+    "--button-text: #E0EBF8",
+    "--focus: #36597E",
+    "--mode-filter-bg: #284766",
+    "--mode-filter-text: #E0EBF8",
+    "--mode-filter-border: #36597E",
+    "--cover-bg: #192D46",
+    "--cover-border: #192D46",
+    "--cover-text: #E0EBF8",
+    "--tag-filter-hover: #36597E",
+  ]) {
+    assert.ok(darkTheme.includes(token), `dark theme should define ${token}`);
+  }
+  assert.match(lightTheme, /--accent:\s*#80654f/);
+  assert.match(lightTheme, /--cover-bg:\s*#eae1d6/);
+  assert.match(darkTheme, /--read-badge-bg:\s*#30463a/);
+  assert.match(darkTheme, /--not-read-badge-bg:\s*#50422f/);
+  assert.match(stylesheet, /#tagFilterMode\s*\{[^}]*background:\s*var\(--mode-filter-bg\)/s);
+  assert.match(stylesheet, /\.tag-filter-chip\.is-selected,[\s\S]*?border-color:\s*var\(--active-border\)/);
+  assert.match(stylesheet, /\.book-card\.selected\s*\{[^}]*border-color:\s*var\(--active-border\)/s);
+  assert.match(stylesheet, /\.book-cover\s*\{[^}]*inset 0 0 0 1px var\(--cover-border\)/s);
+  assert.match(stylesheet, /\.detail-cover\s*\{[^}]*inset 0 0 0 1px var\(--cover-border\)/s);
+  assert.match(stylesheet, /:root\[data-theme="dark"\]\s+button:focus-visible/);
+});
+
 test("reading-status writes preserve all four valid states and reject contradictory values", () => {
   const validationFunctions = [
     edgeFunctionBlock("cleanWork"),
