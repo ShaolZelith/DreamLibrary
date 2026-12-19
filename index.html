@@ -104,6 +104,34 @@
               <option value="tag-asc">Genre ou catégorie : A → Z</option>
             </select>
           </label>
+          <details id="tagFilterPanel" class="tag-filter-panel">
+            <summary>
+              <span>Filtrer par tags</span>
+              <span id="tagFilterSelectedCount" class="tag-filter-selected-count" aria-live="polite">
+                0 tag sélectionné
+              </span>
+            </summary>
+            <div class="tag-filter-content">
+              <div class="tag-filter-controls">
+                <label class="filter-control" for="tagFilterSearch">
+                  <span>Rechercher un tag</span>
+                  <input id="tagFilterSearch" type="search" placeholder="Nom ou catégorie">
+                </label>
+                <label class="filter-control" for="tagFilterMode">
+                  <span>Mode de filtrage</span>
+                  <select id="tagFilterMode">
+                    <option value="or">OU</option>
+                    <option value="and">ET</option>
+                    <option value="not">NON</option>
+                  </select>
+                </label>
+                <button type="button" id="clearTagFiltersButton" class="secondary-button tag-filter-clear">
+                  Effacer la sélection
+                </button>
+              </div>
+              <div id="tagFilterOptions" class="tag-filter-options" aria-label="Tags disponibles"></div>
+            </div>
+          </details>
           <div class="filter-actions">
             <button type="button" id="resetFiltersButton" class="secondary-button">
               Réinitialiser les filtres

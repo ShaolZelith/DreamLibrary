@@ -1252,10 +1252,12 @@ test("sorting is applied after current filters without reloading the library", (
     { id: "query", title: "Autre œuvre", work_type: "Roman", is_priority: true, owned_languages: [], authors: [], tags: [] }
   ];
   const renderFiltered = runInNewContext(
-    `${functionBlock("sortWorks")}\n${functionBlock("renderWorks")}; renderWorks`,
+    `${functionBlock("sortWorks")}\n${functionBlock("matchesTagFilter")}\n${functionBlock("renderWorks")}; renderWorks`,
     {
       $: (id) => controls[id],
       works: filteredWorks,
+      selectedFilterTagIds: new Set(),
+      tagFilterMode: "or",
       selectedWorkId: "",
       positionWorkDetailsInGrid: () => {},
       escapeHTML: (value) => String(value),
@@ -1331,6 +1333,92 @@ test("possession and reading filters expose persisted work flags", () => {
   assert.match(frontend, /readingStatus === "consulted"[\s\S]*?work\.is_consulted === true/);
 });
 
+test("tag filter options derive from all works, deduplicate by UUID, and label homonyms", () => {
+  const controls = {
+    tagFilterSelectedCount: { textContent: "" },
+    clearTagFiltersButton: { disabled: false },
+    tagFilterSearch: { value: "" },
+    tagFilterOptions: { innerHTML: "" },
+  };
+  const works = [
+    { tags: [
+      { id: "theme-id", name: "Aventure", category: "theme" },
+      { id: "genre-id", name: "Aventure", category: "genre" },
+      { id: "z-id", name: "Zèbre", category: "theme" },
+    ] },
+    { tags: [
+      { id: "theme-id", name: "Aventure", category: "theme" },
+      { id: "b-id", name: "Été", category: "period" },
+    ] },
+  ];
+  const selectedFilterTagIds = new Set(["theme-id"]);
+  const categoryLabels = {
+    genre: "Genre",
+    theme: "Thème",
+    place: "Lieu",
+    period: "Période",
+  };
+  const renderTagFilters = runInNewContext(
+    `${functionBlock("filterSettingsTags")}\n${functionBlock("getLibraryFilterTags")}\n${functionBlock("renderTagFilterOptions")}; renderTagFilterOptions`,
+    {
+      $: (id) => controls[id],
+      works,
+      selectedFilterTagIds,
+      DETAIL_VALUE_LABELS: { category: categoryLabels },
+      escapeHTML: (value) => String(value),
+    },
+  );
+  renderTagFilters();
+
+  assert.equal(controls.tagFilterSelectedCount.textContent, "1 tag sélectionné");
+  assert.equal(controls.clearTagFiltersButton.disabled, false);
+  assert.equal((controls.tagFilterOptions.innerHTML.match(/data-tag-filter-id="theme-id"/g) || []).length, 1);
+  assert.match(controls.tagFilterOptions.innerHTML, /Aventure<\/span><span class="tag-filter-category">Genre/);
+  assert.match(controls.tagFilterOptions.innerHTML, /Aventure<\/span><span class="tag-filter-category">Thème/);
+  assert.match(controls.tagFilterOptions.innerHTML, /data-tag-filter-id="theme-id"[\s\S]*aria-pressed="true"/);
+  assert.ok(
+    controls.tagFilterOptions.innerHTML.indexOf("Aventure") <
+      controls.tagFilterOptions.innerHTML.indexOf("Été"),
+  );
+  assert.ok(
+    controls.tagFilterOptions.innerHTML.indexOf("Été") <
+      controls.tagFilterOptions.innerHTML.indexOf("Zèbre"),
+  );
+  controls.tagFilterSearch.value = "Thème";
+  renderTagFilters();
+  assert.match(controls.tagFilterOptions.innerHTML, /data-tag-filter-id="theme-id"/);
+  assert.doesNotMatch(controls.tagFilterOptions.innerHTML, /data-tag-filter-id="genre-id"/);
+  assert.equal(controls.tagFilterSelectedCount.textContent, "1 tag sélectionné");
+  assert.match(html, /<details id="tagFilterPanel" class="tag-filter-panel">/);
+  assert.doesNotMatch(html, /<details id="tagFilterPanel" class="tag-filter-panel" open>/);
+  assert.match(html, /<option value="or">OU<\/option>/);
+  assert.match(frontend, /selectedFilterTagIds\.add\(tagId\)/);
+  assert.match(frontend, /selectedFilterTagIds\.delete\(tagId\)/);
+  assert.match(frontend, /tagFilterMode = \$\("tagFilterMode"\)\.value;\s*renderWorks\(\)/);
+});
+
+test("tag filter modes handle multiple selections, tagless works, and no selection", () => {
+  const matchesTagFilter = runInNewContext(
+    `${functionBlock("matchesTagFilter")}; matchesTagFilter`,
+  );
+  const selected = new Set(["tag-a", "tag-b"]);
+  const bothAndExtra = { tags: [{ id: "tag-a" }, { id: "tag-b" }, { id: "tag-c" }] };
+  const oneSelected = { tags: [{ id: "tag-a" }] };
+  const unrelated = { tags: [{ id: "tag-c" }] };
+  const noTags = { tags: [] };
+
+  assert.equal(matchesTagFilter(oneSelected, selected, "or"), true);
+  assert.equal(matchesTagFilter(unrelated, selected, "or"), false);
+  assert.equal(matchesTagFilter(bothAndExtra, selected, "and"), true);
+  assert.equal(matchesTagFilter(oneSelected, selected, "and"), false);
+  assert.equal(matchesTagFilter(noTags, selected, "not"), true);
+  assert.equal(matchesTagFilter(unrelated, selected, "not"), true);
+  assert.equal(matchesTagFilter(oneSelected, selected, "not"), false);
+  assert.equal(matchesTagFilter(noTags, new Set(), "or"), true);
+  assert.equal(matchesTagFilter(unrelated, new Set(), "and"), true);
+  assert.equal(matchesTagFilter(oneSelected, new Set(), "not"), true);
+});
+
 test("possession and reading filters combine with search and sorting", () => {
   const controls = {
     search: { value: "" },
@@ -1341,6 +1429,8 @@ test("possession and reading filters combine with search and sorting", () => {
     workSort: { value: "title-asc" },
     workCount: { textContent: "" },
     workDetails: {},
+    tagFilterSearch: { value: "" },
+    tagFilterMode: { value: "or" },
     workGrid: {
       innerHTML: "",
       after: () => {},
@@ -1348,8 +1438,8 @@ test("possession and reading filters combine with search and sorting", () => {
     }
   };
   const filteredWorks = [
-    { id: "owned-unread", title: "Rose Zèbre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, owned_languages: ["Français"], authors: [], tags: [] },
-    { id: "owned-read", title: "Rose Alpha", work_type: "Roman", is_priority: false, is_owned: true, is_read: true, owned_languages: ["English"], authors: [], tags: [] },
+    { id: "owned-unread", title: "Rose Zèbre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, owned_languages: ["Français"], authors: [], tags: [{ id: "fantasy" }, { id: "adventure" }] },
+    { id: "owned-read", title: "Rose Alpha", work_type: "Roman", is_priority: false, is_owned: true, is_read: true, owned_languages: ["English"], authors: [], tags: [{ id: "fantasy" }] },
     { id: "not-owned-unread", title: "Rose Beta", work_type: "Roman", is_priority: false, is_owned: false, is_read: false, original_language: "Espagnol", owned_languages: [], authors: [], tags: [] },
     { id: "not-owned-read", title: "Rose Gamma", work_type: "Roman", is_priority: false, is_owned: false, is_read: true, owned_languages: [], authors: [], tags: [] },
     { id: "unknown", title: "Rose Delta", work_type: "Roman", is_priority: false, is_owned: null, is_read: null, is_consulted: false, owned_languages: [], authors: [], tags: [] },
@@ -1359,6 +1449,8 @@ test("possession and reading filters combine with search and sorting", () => {
   const context = {
     $: (id) => controls[id],
     works: filteredWorks,
+    selectedFilterTagIds: new Set(),
+    tagFilterMode: "or",
     selectedWorkId: "",
     positionWorkDetailsInGrid: () => {},
     escapeHTML: (value) => String(value),
@@ -1369,7 +1461,7 @@ test("possession and reading filters combine with search and sorting", () => {
     attachCoverFallbacks: () => {}
   };
   const render = runInNewContext(
-    `${functionBlock("sortWorks")}\n${functionBlock("renderWorks")}; renderWorks`,
+    `${functionBlock("sortWorks")}\n${functionBlock("matchesTagFilter")}\n${functionBlock("renderWorks")}; renderWorks`,
     context,
   );
   const visibleIds = () => Array.from(
@@ -1404,6 +1496,9 @@ test("possession and reading filters combine with search and sorting", () => {
   controls.search.value = "rose";
   controls.ownershipFilter.value = "true";
   controls.readingStatusFilter.value = "false";
+  context.selectedFilterTagIds.add("fantasy");
+  context.selectedFilterTagIds.add("adventure");
+  context.tagFilterMode = "and";
   controls.workSort.value = "title-desc";
   render();
   assert.deepEqual(visibleIds(), ["owned-unread"]);
@@ -1411,6 +1506,8 @@ test("possession and reading filters combine with search and sorting", () => {
 
   controls.ownershipFilter.value = "all";
   controls.readingStatusFilter.value = "all";
+  context.selectedFilterTagIds.clear();
+  context.tagFilterMode = "or";
   controls.search.value = "absent";
   render();
   assert.match(controls.workGrid.innerHTML, /Aucun livre ne correspond aux filtres et à la recherche/);
@@ -1423,13 +1520,20 @@ test("reset filters clears filters but preserves the selected sort", () => {
     priorityFilter: { value: "true" },
     ownershipFilter: { value: "false" },
     readingStatusFilter: { value: "true" },
-    workSort: { value: "title-desc" }
+    workSort: { value: "title-desc" },
+    tagFilterSearch: { value: "tag" },
+    tagFilterMode: { value: "not" }
   };
+  const selectedFilterTagIds = new Set(["tag-a"]);
   let renderCount = 0;
+  let renderTagCount = 0;
   const reset = runInNewContext(
     `${functionBlock("resetWorkFilters")}; resetWorkFilters`,
     {
       $: (id) => controls[id],
+      selectedFilterTagIds,
+      tagFilterMode: "not",
+      renderTagFilterOptions: () => { renderTagCount += 1; },
       renderWorks: () => { renderCount += 1; }
     },
   );
@@ -1442,10 +1546,37 @@ test("reset filters clears filters but preserves the selected sort", () => {
     assert.equal(controls[id].value, "all");
   }
   assert.equal(controls.workSort.value, "title-desc");
+  assert.equal(controls.tagFilterSearch.value, "");
+  assert.equal(controls.tagFilterMode.value, "or");
+  assert.equal(selectedFilterTagIds.size, 0);
+  assert.equal(renderTagCount, 1);
   assert.equal(renderCount, 1);
   assert.match(html, /id="resetFiltersButton"/);
   assert.match(frontend, /\$\("resetFiltersButton"\)\.addEventListener\("click", resetWorkFilters\)/);
   assert.match(frontend, /"ownershipFilter",\s*"readingStatusFilter",\s*"workSort"/);
+});
+
+test("clearing tag selection leaves its search and mode unchanged", () => {
+  const controls = {
+    tagFilterSearch: { value: "Aventure" },
+    tagFilterMode: { value: "and" },
+  };
+  const selectedFilterTagIds = new Set(["tag-a", "tag-b"]);
+  let renderCount = 0;
+  const clearSelection = runInNewContext(
+    `${functionBlock("clearTagFilterSelection")}; clearTagFilterSelection`,
+    {
+      $: (id) => controls[id],
+      selectedFilterTagIds,
+      renderTagFilterOptions: () => {},
+      renderWorks: () => { renderCount += 1; },
+    },
+  );
+  clearSelection();
+  assert.equal(selectedFilterTagIds.size, 0);
+  assert.equal(controls.tagFilterSearch.value, "Aventure");
+  assert.equal(controls.tagFilterMode.value, "and");
+  assert.equal(renderCount, 1);
 });
 
 test("details panel follows the selected card row across grid layouts", () => {

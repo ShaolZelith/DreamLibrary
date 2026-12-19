@@ -448,6 +448,99 @@ main {
   padding: 8px 12px;
 }
 
+.tag-filter-panel {
+  grid-column: 1 / -1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.tag-filter-panel summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tag-filter-selected-count {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+}
+
+.tag-filter-content {
+  display: grid;
+  gap: 10px;
+  padding: 0 12px 12px;
+}
+
+.tag-filter-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(125px, 0.55fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.tag-filter-clear {
+  min-height: 42px;
+  padding: 8px 12px;
+}
+
+.tag-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 170px;
+  overflow: auto;
+}
+
+.tag-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: #eee8e1;
+  color: #5c5047;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.tag-filter-chip:hover {
+  background: #e4dbd1;
+}
+
+.tag-filter-chip.is-selected,
+.tag-filter-chip.is-selected:hover {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+.tag-filter-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tag-filter-category {
+  opacity: 0.78;
+  font-size: 0.72rem;
+}
+
+.tag-filter-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
 #statusMessage {
   color: var(--muted);
 }
@@ -1016,6 +1109,15 @@ footer {
     grid-template-columns: 1fr;
   }
 
+  .tag-filter-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+
+  .tag-filter-clear {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
   .author-entry {
     grid-template-columns: 1fr;
   }
@@ -1072,6 +1174,15 @@ footer {
 }
 
 @media (max-width: 360px) {
+  .tag-filter-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .tag-filter-clear {
+    grid-column: auto;
+    justify-self: stretch;
+  }
+
   .header {
     flex-direction: column;
   }

@@ -115,6 +115,8 @@ let authorListRequestId = 0;
 let activeAuthorSuggestionIndex = -1;
 let availableTags = [];
 let selectedTags = [];
+let selectedFilterTagIds = new Set();
+let tagFilterMode = "or";
 let tagsEdited = false;
 let availableLocations = [];
 let relatedEditor = {
@@ -275,6 +277,92 @@ function normalizeWork(work) {
     authors: Array.isArray(work.authors) ? work.authors : [],
     tags: Array.isArray(work.tags) ? work.tags : []
   };
+}
+
+function getLibraryFilterTags() {
+  const tagsById = new Map();
+  for (const work of works) {
+    for (const tag of work.tags || []) {
+      if (
+        typeof tag?.id !== "string" ||
+        typeof tag.name !== "string" ||
+        !tag.name.trim() ||
+        tagsById.has(tag.id)
+      ) continue;
+      const category = typeof tag.category === "string" ? tag.category : "";
+      tagsById.set(tag.id, {
+        id: tag.id,
+        name: tag.name.trim(),
+        category,
+        categoryLabel: DETAIL_VALUE_LABELS.category[category] || category || "Sans catégorie"
+      });
+    }
+  }
+
+  const tags = [...tagsById.values()];
+  const nameCounts = new Map();
+  for (const tag of tags) {
+    const key = tag.name.toLocaleLowerCase("fr");
+    nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+  }
+  const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+  return tags.map((tag) => ({
+    ...tag,
+    duplicateName: nameCounts.get(tag.name.toLocaleLowerCase("fr")) > 1
+  })).sort((left, right) =>
+    collator.compare(left.name, right.name) ||
+    collator.compare(left.categoryLabel, right.categoryLabel) ||
+    left.id.localeCompare(right.id)
+  );
+}
+
+function renderTagFilterOptions() {
+  const tags = getLibraryFilterTags();
+  const availableIds = new Set(tags.map((tag) => tag.id));
+  for (const id of selectedFilterTagIds) {
+    if (!availableIds.has(id)) selectedFilterTagIds.delete(id);
+  }
+
+  const count = selectedFilterTagIds.size;
+  $("tagFilterSelectedCount").textContent =
+    `${count} tag${count === 1 ? "" : "s"} sélectionné${count === 1 ? "" : "s"}`;
+  $("clearTagFiltersButton").disabled = count === 0;
+
+  const visibleTags = filterSettingsTags(tags, $("tagFilterSearch").value);
+  const container = $("tagFilterOptions");
+  if (!visibleTags.length) {
+    container.innerHTML = tags.length
+      ? '<p class="tag-filter-empty">Aucun tag ne correspond à la recherche.</p>'
+      : '<p class="tag-filter-empty">Aucun tag associé aux œuvres.</p>';
+    return;
+  }
+
+  container.innerHTML = visibleTags.map((tag) => {
+    const selected = selectedFilterTagIds.has(tag.id);
+    const category = tag.duplicateName
+      ? `<span class="tag-filter-category">${escapeHTML(tag.categoryLabel)}</span>`
+      : "";
+    return `
+      <button type="button"
+        class="tag-filter-chip${selected ? " is-selected" : ""}"
+        data-tag-filter-id="${escapeHTML(tag.id)}"
+        aria-pressed="${selected}">
+        <span>${escapeHTML(tag.name)}</span>${category}
+      </button>
+    `;
+  }).join("");
+}
+
+function matchesTagFilter(work, selectedTagIds, mode) {
+  if (!selectedTagIds.size) return true;
+  const workTagIds = new Set((work.tags || [])
+    .map((tag) => tag.id)
+    .filter((id) => typeof id === "string"));
+  const selectedIds = [...selectedTagIds];
+
+  if (mode === "and") return selectedIds.every((id) => workTagIds.has(id));
+  if (mode === "not") return selectedIds.every((id) => !workTagIds.has(id));
+  return selectedIds.some((id) => workTagIds.has(id));
 }
 
 function selectedBoolean(checkedValue, uncheckedValue) {
@@ -483,6 +571,7 @@ async function loadWorks() {
     }
     works = result.works.map(normalizeWork);
     updateWorkTypeFilter();
+    renderTagFilterOptions();
     renderWorks();
     showStatus(works.length ? "" : "La bibliothèque est vide. Ajoute ta première œuvre !");
     return true;
@@ -1486,8 +1575,9 @@ function renderWorks() {
       (readingStatus === "consulted"
         ? work.is_consulted === true
         : work.is_read === (readingStatus === "true"));
+    const matchesTags = matchesTagFilter(work, selectedFilterTagIds, tagFilterMode);
     return matchesQuery && matchesType && matchesPriority &&
-      matchesOwnership && matchesReadingStatus;
+      matchesOwnership && matchesReadingStatus && matchesTags;
   }), $("workSort").value);
 
   $("workCount").textContent =
@@ -1548,6 +1638,17 @@ function resetWorkFilters() {
   $("priorityFilter").value = "all";
   $("ownershipFilter").value = "all";
   $("readingStatusFilter").value = "all";
+  $("tagFilterSearch").value = "";
+  $("tagFilterMode").value = "or";
+  selectedFilterTagIds.clear();
+  tagFilterMode = "or";
+  renderTagFilterOptions();
+  renderWorks();
+}
+
+function clearTagFilterSelection() {
+  selectedFilterTagIds.clear();
+  renderTagFilterOptions();
   renderWorks();
 }
 
@@ -1728,6 +1829,8 @@ function logout() {
   closeAuthorSuggestions();
   works = [];
   selectedWorkId = "";
+  selectedFilterTagIds.clear();
+  tagFilterMode = "or";
   selectedAuthors = [];
   $("appContent").classList.add("hidden");
   $("settingsPage").classList.add("hidden");
@@ -1744,6 +1847,11 @@ function logout() {
   $("search").value = "";
   $("workTypeFilter").value = "all";
   $("priorityFilter").value = "all";
+  $("ownershipFilter").value = "all";
+  $("readingStatusFilter").value = "all";
+  $("tagFilterSearch").value = "";
+  $("tagFilterMode").value = "or";
+  renderTagFilterOptions();
   showAuthorStatus("");
   $("addWorkButton").classList.add("hidden");
 }
@@ -2169,6 +2277,21 @@ async function deleteWork(id) {
 
 $("logoutButton").addEventListener("click", logout);
 $("resetFiltersButton").addEventListener("click", resetWorkFilters);
+$("clearTagFiltersButton").addEventListener("click", clearTagFilterSelection);
+$("tagFilterSearch").addEventListener("input", renderTagFilterOptions);
+$("tagFilterMode").addEventListener("change", () => {
+  tagFilterMode = $("tagFilterMode").value;
+  renderWorks();
+});
+$("tagFilterOptions").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-tag-filter-id]");
+  if (!button) return;
+  const tagId = button.dataset.tagFilterId;
+  if (selectedFilterTagIds.has(tagId)) selectedFilterTagIds.delete(tagId);
+  else selectedFilterTagIds.add(tagId);
+  renderTagFilterOptions();
+  renderWorks();
+});
 $("workGrid").addEventListener("click", handleWorkCardClick);
 $("workGrid").addEventListener("keydown", handleWorkCardKeydown);
 
