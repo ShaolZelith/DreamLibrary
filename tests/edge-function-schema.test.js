@@ -418,12 +418,57 @@ test("the provided image is the default cover while explicit cover URLs are pres
   assert.match(markup.provided, /src="https:\/\/example\.test\/cover\.jpg"/);
   assert.doesNotMatch(markup.provided, /is-default-cover/);
   assert.match(stylesheet, /\.book-cover\.is-default-cover\s*\{[^}]*object-fit:\s*contain/s);
-  assert.match(stylesheet, /\.book-cover\.is-default-cover\s*\{[^}]*background:\s*#eae1d6/s);
+  assert.match(stylesheet, /--cover-bg:\s*#eae1d6/);
+  assert.match(stylesheet, /\.book-cover\.is-default-cover\s*\{[^}]*background:\s*var\(--cover-bg\)/s);
   assert.match(stylesheet, /\.book-cover\s*\{[^}]*object-fit:\s*cover/s);
   assert.match(frontend, /attachCoverFallbacks\(panel\)/);
   assert.match(frontend, /attachCoverFallbacks\(grid\)/);
   assert.match(frontend, /img\.src = DEFAULT_COVER_IMAGE/);
   assert.match(frontend, /img\.classList\.add\("is-default-cover"\)/);
+});
+
+test("theme toggle defaults to light and synchronizes accessible controls without persistence", () => {
+  const buttons = ["login", "library"].map(() => ({
+    attributes: {},
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    title: "",
+  }));
+  const document = {
+    documentElement: { dataset: { theme: "light" } },
+    querySelectorAll: () => buttons,
+  };
+  const { setTheme, toggleTheme } = runInNewContext(
+    `${functionBlock("setTheme")}\n${functionBlock("toggleTheme")}; ({ setTheme, toggleTheme })`,
+    { document },
+  );
+
+  setTheme("dark");
+  assert.equal(document.documentElement.dataset.theme, "dark");
+  for (const button of buttons) {
+    assert.equal(button.attributes["aria-label"], "Activer le mode clair");
+    assert.equal(button.attributes["aria-pressed"], "true");
+    assert.equal(button.title, "Activer le mode clair");
+  }
+  toggleTheme();
+  assert.equal(document.documentElement.dataset.theme, "light");
+  for (const button of buttons) {
+    assert.equal(button.attributes["aria-label"], "Activer le mode sombre");
+    assert.equal(button.attributes["aria-pressed"], "false");
+  }
+
+  assert.match(html, /<html lang="fr" data-theme="light">/);
+  assert.equal((html.match(/data-theme-toggle/g) || []).length, 2);
+  assert.equal((html.match(/aria-label="Activer le mode sombre"/g) || []).length, 2);
+  assert.match(frontend, /setTheme\("light"\);/);
+  assert.match(stylesheet, /:root\[data-theme="dark"\]/);
+  assert.match(stylesheet, /--cover-bg:\s*#eae1d6/);
+  assert.doesNotMatch(stylesheet, /prefers-color-scheme/);
+  assert.doesNotMatch(
+    `${functionBlock("setTheme")}\n${functionBlock("toggleTheme")}`,
+    /localStorage|sessionStorage|matchMedia/,
+  );
 });
 
 test("reading-status writes preserve all four valid states and reject contradictory values", () => {

@@ -2,13 +2,93 @@
 :root {
   --bg: #f7f4ef;
   --surface: #ffffff;
+  --surface-soft: #fdfbf9;
+  --surface-muted: #faf8f5;
+  --surface-inset: #f5f1ec;
+  --surface-hover: #eae4de;
+  --surface-hover-alt: #f2eee9;
   --text: #302c2a;
   --muted: #827873;
   --accent: #80654f;
   --accent-hover: #674f3d;
+  --button-text: #ffffff;
   --border: #e7dfd7;
+  --border-soft: #eee8e1;
+  --focus: #c7b29f;
   --success: #49765b;
   --danger: #a34848;
+  --danger-soft: #f2e4e1;
+  --danger-soft-hover: #ead4d0;
+  --logout-bg: #eee4e0;
+  --logout-text: #81483d;
+  --neutral-badge-bg: #eee8e1;
+  --neutral-badge-text: #5c5047;
+  --read-badge-bg: #e2eee4;
+  --read-badge-text: #356247;
+  --owned-badge-bg: #e2eaf5;
+  --owned-badge-text: #365b87;
+  --priority-badge-bg: #f5d9ed;
+  --priority-badge-text: #9b2877;
+  --not-read-badge-bg: #f7e8d5;
+  --not-read-badge-text: #985c18;
+  --consulted-badge-bg: #e8e2f2;
+  --consulted-badge-text: #654b86;
+  --tag-filter-hover: #e4dbd1;
+  --shadow-panel: 0 5px 20px #49321a08;
+  --shadow-menu: 0 5px 16px #49321a18;
+  --shadow-card: 0 3px 12px #49321a08;
+  --shadow-card-hover: 0 8px 22px #49321a12;
+  --shadow-detail: 0 8px 28px #49321a12;
+  --shadow-cover: 0 5px 18px #49321a18;
+  --cover-bg: #eae1d6;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #202326;
+  --surface: #292e32;
+  --surface-soft: #30363a;
+  --surface-muted: #2b3034;
+  --surface-inset: #252a2e;
+  --surface-hover: #3a4045;
+  --surface-hover-alt: #343a3f;
+  --text: #eee9e2;
+  --muted: #b2aca5;
+  --accent: #b69a7d;
+  --accent-hover: #c4a98b;
+  --button-text: #211b15;
+  --border: #41474c;
+  --border-soft: #3b4146;
+  --focus: #c5a783;
+  --success: #9bd0aa;
+  --danger: #f1a5a0;
+  --danger-soft: #4a3332;
+  --danger-soft-hover: #5a3b39;
+  --logout-bg: #493536;
+  --logout-text: #ffc0b7;
+  --neutral-badge-bg: #3b4145;
+  --neutral-badge-text: #e2dbd3;
+  --read-badge-bg: #30463a;
+  --read-badge-text: #bce2c6;
+  --owned-badge-bg: #314156;
+  --owned-badge-text: #c3d8f2;
+  --priority-badge-bg: #4b3949;
+  --priority-badge-text: #f0c2e1;
+  --not-read-badge-bg: #50422f;
+  --not-read-badge-text: #f2cf98;
+  --consulted-badge-bg: #433954;
+  --consulted-badge-text: #d7c6f2;
+  --tag-filter-hover: #45413d;
+  --shadow-panel: 0 5px 20px #00000035;
+  --shadow-menu: 0 5px 16px #00000040;
+  --shadow-card: 0 3px 12px #00000030;
+  --shadow-card-hover: 0 8px 22px #00000045;
+  --shadow-detail: 0 8px 28px #00000040;
+  --shadow-cover: 0 5px 18px #00000038;
+}
+
+html {
+  color-scheme: light;
 }
 
 * {
@@ -23,6 +103,37 @@ body {
   line-height: 1.5;
 }
 
+.theme-toggle {
+  display: inline-grid;
+  flex: 0 0 40px;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.theme-toggle:hover {
+  background: var(--surface-hover-alt);
+}
+
+.theme-toggle svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+[data-theme="light"] [data-theme-icon="sun"],
+[data-theme="dark"] [data-theme-icon="moon"] {
+  display: none;
+}
+
 button,
 input,
 textarea,
@@ -35,7 +146,7 @@ button {
   border: 0;
   border-radius: 9px;
   background: var(--accent);
-  color: white;
+  color: var(--button-text);
   cursor: pointer;
   transition: background 0.2s, transform 0.2s;
 }
@@ -60,14 +171,14 @@ select {
   padding: 11px 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
 }
 
 input:focus,
 textarea:focus,
 select:focus {
-  outline: 2px solid #c7b29f;
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -91,14 +202,14 @@ select:focus {
   min-height: 38px;
   padding: 5px 2px;
   border: 1px solid var(--border);
-  background: #f5f1ec;
+  background: var(--surface-inset);
   color: var(--text);
   font-size: 0.88rem;
   line-height: 1.25;
 }
 
 .rich-text-tool:hover {
-  background: #eae4de;
+  background: var(--surface-hover);
 }
 
 .rich-text-input {
@@ -106,13 +217,13 @@ select:focus {
   padding: 11px 12px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
   color: var(--text);
   overflow-wrap: anywhere;
 }
 
 .rich-text-input:focus {
-  outline: 2px solid #c7b29f;
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -152,6 +263,17 @@ label {
 
 #loginForm button {
   margin-top: 8px;
+}
+
+.login-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.login-heading h2 {
+  margin-bottom: 0;
 }
 
 .header {
@@ -194,7 +316,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 5px 20px #49321a08;
+  box-shadow: var(--shadow-panel);
 }
 
 .panel h2 {
@@ -216,7 +338,7 @@ main {
 .editor-heading button {
   flex: 0 0 auto;
   padding: 7px 10px;
-  background: #eae4de;
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -285,7 +407,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 9px;
   background: var(--surface);
-  box-shadow: 0 5px 16px #49321a18;
+  box-shadow: var(--shadow-menu);
   list-style: none;
 }
 
@@ -298,7 +420,7 @@ main {
 
 .author-suggestions li:hover,
 .author-suggestions li[aria-selected="true"] {
-  background: #f2eee9;
+  background: var(--surface-hover-alt);
 }
 
 .author-entry + label {
@@ -335,12 +457,12 @@ main {
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 9px;
-  background: #faf8f5;
+  background: var(--surface-muted);
 }
 
 .selected-author button {
   padding: 5px 9px;
-  background: #f2e4e1;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -356,19 +478,19 @@ main {
 }
 
 .selected-author .secondary-button {
-  background: #eae4de;
+  background: var(--surface-hover);
   color: var(--text);
 }
 
 #cancelLogin,
 #resetForm {
-  background: #eae4de;
+  background: var(--surface-hover);
   color: var(--text);
 }
 
 #logoutButton {
-  background: #eee4e0;
-  color: #81483d;
+  background: var(--logout-bg);
+  color: var(--logout-text);
 }
 
 .library-heading {
@@ -506,8 +628,8 @@ main {
   padding: 4px 9px;
   border: 1px solid var(--border);
   border-radius: 20px;
-  background: #eee8e1;
-  color: #5c5047;
+  background: var(--neutral-badge-bg);
+  color: var(--neutral-badge-text);
   font-size: 0.78rem;
   line-height: 1.4;
   text-align: left;
@@ -515,14 +637,14 @@ main {
 }
 
 .tag-filter-chip:hover {
-  background: #e4dbd1;
+  background: var(--tag-filter-hover);
 }
 
 .tag-filter-chip.is-selected,
 .tag-filter-chip.is-selected:hover {
   border-color: var(--accent);
   background: var(--accent);
-  color: white;
+  color: var(--button-text);
 }
 
 .tag-filter-chip:focus-visible {
@@ -562,14 +684,14 @@ main {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 13px;
-  box-shadow: 0 3px 12px #49321a08;
+  box-shadow: var(--shadow-card);
   transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
   cursor: pointer;
 }
 
 .book-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 8px 22px #49321a12;
+  box-shadow: var(--shadow-card-hover);
 }
 
 .book-card:focus-visible,
@@ -589,7 +711,7 @@ main {
   width: 100%;
   height: 240px;
   padding: 20px;
-  background: #eae1d6;
+  background: var(--cover-bg);
   color: var(--accent);
   text-align: center;
   object-fit: cover;
@@ -599,7 +721,7 @@ main {
 
 .book-cover.is-default-cover {
   padding: 32px;
-  background: #eae1d6;
+  background: var(--cover-bg);
   object-fit: contain;
 }
 
@@ -629,39 +751,39 @@ main {
 .badge {
   padding: 4px 8px;
   border-radius: 20px;
-  background: #eee8e1;
-  color: #5c5047;
+  background: var(--neutral-badge-bg);
+  color: var(--neutral-badge-text);
   font-size: 0.76rem;
 }
 
 .badge.read {
-  background: #e2eee4;
-  color: #356247;
+  background: var(--read-badge-bg);
+  color: var(--read-badge-text);
 }
 
 .badge.owned {
-  background: #e2eaf5;
-  color: #365b87;
+  background: var(--owned-badge-bg);
+  color: var(--owned-badge-text);
 }
 
 .badge.priority {
-  background: #f5d9ed;
-  color: #9b2877;
+  background: var(--priority-badge-bg);
+  color: var(--priority-badge-text);
 }
 
 .badge.not-owned {
-  background: #f2e4e1;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .badge.not-read {
-  background: #f7e8d5;
-  color: #985c18;
+  background: var(--not-read-badge-bg);
+  color: var(--not-read-badge-text);
 }
 
 .badge.consulted {
-  background: #e8e2f2;
-  color: #654b86;
+  background: var(--consulted-badge-bg);
+  color: var(--consulted-badge-text);
 }
 
 .work-details {
@@ -672,7 +794,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
-  box-shadow: 0 8px 28px #49321a12;
+  box-shadow: var(--shadow-detail);
 }
 
 .detail-heading {
@@ -694,7 +816,7 @@ main {
 .detail-close {
   flex: 0 0 auto;
   padding: 8px 12px;
-  background: #eae4de;
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -714,9 +836,9 @@ main {
   width: 100%;
   max-height: 440px;
   border-radius: 12px;
-  background: #eae1d6;
+  background: var(--cover-bg);
   object-fit: contain;
-  box-shadow: 0 5px 18px #49321a18;
+  box-shadow: var(--shadow-cover);
 }
 
 .detail-main,
@@ -741,7 +863,7 @@ main {
   padding: 16px 18px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fdfbf9;
+  background: var(--surface-soft);
 }
 
 .detail-section h3 {
@@ -777,7 +899,7 @@ main {
   grid-template-columns: minmax(120px, 0.75fr) minmax(0, 1.25fr);
   gap: 10px;
   padding-bottom: 7px;
-  border-bottom: 1px solid #eee8e1;
+  border-bottom: 1px solid var(--border-soft);
 }
 
 .detail-fields > div:last-child {
@@ -803,7 +925,7 @@ main {
 .detail-record {
   padding: 12px;
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
 }
 
 .detail-record h4 {
@@ -820,7 +942,7 @@ main {
 }
 
 .detail-actions .delete-button {
-  background: #f2e4e1;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
@@ -849,7 +971,7 @@ main {
   padding: 18px;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: #fdfbf9;
+  background: var(--surface-soft);
 }
 
 .editor-section h3 {
@@ -875,7 +997,7 @@ main {
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: #faf8f5;
+  background: var(--surface-muted);
 }
 
 .related-editor-item--rich-text-ending {
@@ -911,7 +1033,7 @@ main {
 }
 
 .secondary-button {
-  background: #eae4de;
+  background: var(--surface-hover);
   color: var(--text);
 }
 
@@ -955,7 +1077,7 @@ main {
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 5px 20px #49321a08;
+  box-shadow: var(--shadow-panel);
 }
 
 .settings-category-heading {
@@ -972,7 +1094,7 @@ main {
 }
 
 .settings-category-heading:focus-visible {
-  outline: 2px solid #c7b29f;
+  outline: 2px solid var(--focus);
   outline-offset: -3px;
 }
 
@@ -1013,7 +1135,7 @@ main {
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: #fdfbf9;
+  background: var(--surface-soft);
 }
 
 .settings-tag-details {
@@ -1047,12 +1169,12 @@ main {
 }
 
 .settings-tag-delete {
-  background: #f2e4e1;
+  background: var(--danger-soft);
   color: var(--danger);
 }
 
 .settings-tag-delete:hover {
-  background: #ead4d0;
+  background: var(--danger-soft-hover);
 }
 
 .settings-tag .empty-state {

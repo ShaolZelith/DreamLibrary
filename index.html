@@ -1,7 +1,7 @@
 
 
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,7 +11,19 @@
 <body>
   <main id="loginPage">
     <section id="loginPanel" class="panel">
-      <h2 id="loginTitle">Accès à Dream Library</h2>
+      <div class="login-heading">
+        <h2 id="loginTitle">Accès à Dream Library</h2>
+        <button type="button" class="theme-toggle" data-theme-toggle
+          aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false">
+          <svg data-theme-icon="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.2 15.1A8.6 8.6 0 0 1 8.9 3.8 8.7 8.7 0 1 0 20.2 15.1Z"></path>
+          </svg>
+          <svg data-theme-icon="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+          </svg>
+        </button>
+      </div>
       <form id="loginForm">
         <label for="password">Mot de passe</label>
         <input id="password" type="password" required autocomplete="current-password">
@@ -29,6 +41,16 @@
         <p id="welcomeProverb"></p>
       </div>
       <div class="header-actions">
+        <button type="button" class="theme-toggle" data-theme-toggle
+          aria-label="Activer le mode sombre" title="Activer le mode sombre" aria-pressed="false">
+          <svg data-theme-icon="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.2 15.1A8.6 8.6 0 0 1 8.9 3.8 8.7 8.7 0 1 0 20.2 15.1Z"></path>
+          </svg>
+          <svg data-theme-icon="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+          </svg>
+        </button>
         <button type="button" id="settingsButton" class="secondary-button hidden">Paramètres</button>
         <button id="editModeButton">Passer en mode édition</button>
         <button type="button" id="logoutButton">Se déconnecter</button>

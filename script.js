@@ -78,6 +78,23 @@ const DETAIL_VALUE_LABELS = {
 
 const $ = (id) => document.getElementById(id);
 
+function setTheme(theme) {
+  const activeTheme = theme === "dark" ? "dark" : "light";
+  const label = activeTheme === "dark" ? "Activer le mode clair" : "Activer le mode sombre";
+  document.documentElement.dataset.theme = activeTheme;
+  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-pressed", String(activeTheme === "dark"));
+    button.title = label;
+  });
+}
+
+function toggleTheme() {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+}
+
+setTheme("light");
+
 function chooseWelcomeProverb() {
   let storedIndex;
   try {
@@ -215,21 +232,21 @@ function executeRichTextCommand(editor, command) {
 
 function showStatus(message, isError = false) {
   $("statusMessage").textContent = message;
-  $("statusMessage").style.color = isError ? "#a34848" : "";
+  $("statusMessage").style.color = isError ? "var(--danger)" : "";
 }
 
 function showAuthorStatus(message, isError = false) {
   const status = $("authorStatus");
   if (!status) return;
   status.textContent = message;
-  status.style.color = isError ? "#a34848" : "";
+  status.style.color = isError ? "var(--danger)" : "";
 }
 
 function showTagStatus(message, isError = false) {
   const status = $("tagStatus");
   if (!status) return;
   status.textContent = message;
-  status.style.color = isError ? "#a34848" : "";
+  status.style.color = isError ? "var(--danger)" : "";
 }
 
 let savedRichTextRange = null;
@@ -689,7 +706,7 @@ function renderSettingsTags() {
 function showTagSettingsStatus(message, isError = false) {
   const status = $("tagSettingsStatus");
   status.textContent = message;
-  status.style.color = isError ? "#a34848" : "";
+  status.style.color = isError ? "var(--danger)" : "";
 }
 
 async function refreshTagSettings(refreshSelectedWork = false) {
@@ -2276,6 +2293,9 @@ async function deleteWork(id) {
 }
 
 $("logoutButton").addEventListener("click", logout);
+document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
+  button.addEventListener("click", toggleTheme);
+});
 $("resetFiltersButton").addEventListener("click", resetWorkFilters);
 $("clearTagFiltersButton").addEventListener("click", clearTagFilterSelection);
 $("tagFilterSearch").addEventListener("input", renderTagFilterOptions);
