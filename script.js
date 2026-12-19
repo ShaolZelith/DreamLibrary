@@ -249,6 +249,13 @@ function normalizeWork(work) {
     summary: work.summary || "",
     cover_url: work.cover_url || "",
     original_language: work.original_language || "",
+    owned_languages: Array.isArray(work.owned_languages)
+      ? [...new Set(work.owned_languages
+        .filter((language) => typeof language === "string")
+        .map((language) => language.trim())
+        .filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right, "fr"))
+      : [],
     original_publication_year: Number.isInteger(work.original_publication_year) &&
       work.original_publication_year >= 1 && work.original_publication_year <= 9999
       ? work.original_publication_year
@@ -1514,7 +1521,9 @@ function renderWorks() {
           <p class="book-author">${authorNames}</p>
           <div class="badges">
             ${work.work_type ? `<span class="badge">${escapeHTML(work.work_type)}</span>` : ""}
-            ${work.original_language ? `<span class="badge">${escapeHTML(work.original_language)}</span>` : ""}
+            ${work.owned_languages.map((language) =>
+              `<span class="badge">${escapeHTML(language)}</span>`
+            ).join("")}
             ${work.is_priority ? '<span class="badge priority">Prioritaire</span>' : ""}
             ${work.is_owned === true ? '<span class="badge owned">Possédé</span>' : ""}
             ${work.is_owned === false ? '<span class="badge not-owned">Non possédé</span>' : ""}

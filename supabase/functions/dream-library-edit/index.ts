@@ -54,6 +54,39 @@ function hasValidOriginalPublicationYear(value: Record<string, unknown>): boolea
     (typeof year === "number" && Number.isInteger(year) && year >= 1 && year <= 9999);
 }
 
+interface EditionLanguageRow {
+  id: string;
+  work_id: string;
+  language: string | null;
+}
+
+interface OwnedCopyEditionRow {
+  edition_id: string;
+}
+
+function groupOwnedLanguagesByWork(
+  editions: EditionLanguageRow[],
+  ownedCopies: OwnedCopyEditionRow[],
+): Map<string, string[]> {
+  const editionsById = new Map(editions.map((edition) => [edition.id, edition]));
+  const languagesByWork = new Map<string, Set<string>>();
+
+  for (const copy of ownedCopies) {
+    const edition = editionsById.get(copy.edition_id);
+    const language = typeof edition?.language === "string" ? edition.language.trim() : "";
+    if (!edition || !language) continue;
+
+    const languages = languagesByWork.get(edition.work_id) || new Set<string>();
+    languages.add(language);
+    languagesByWork.set(edition.work_id, languages);
+  }
+
+  return new Map([...languagesByWork].map(([workId, languages]) => [
+    workId,
+    [...languages].sort((left, right) => left.localeCompare(right, "fr")),
+  ]));
+}
+
 interface WorkAuthorInput {
   id?: string;
   name: string;
@@ -434,7 +467,9 @@ Deno.serve(async (req) => {
 
       const [{ data: editions, error: editionsError }, { data: readingSessions, error: sessionsError }] =
         await Promise.all([
-          supabase.from("editions").select("work_id, publication_year").in("work_id", workIds),
+          supabase.from("editions")
+            .select("id, work_id, publication_year, language")
+            .in("work_id", workIds),
           supabase.from("reading_sessions")
             .select("id, work_id, rating, created_at")
             .in("work_id", workIds)
@@ -457,6 +492,22 @@ Deno.serve(async (req) => {
           sessionsError,
         );
       }
+
+      const editionIds = editions.map((edition) => edition.id);
+      const { data: ownedCopies, error: ownedCopiesError } = editionIds.length
+        ? await supabase.from("copies")
+          .select("edition_id")
+          .in("edition_id", editionIds)
+          .eq("ownership_status", "owned")
+        : { data: [], error: null };
+      if (ownedCopiesError) {
+        return replyDatabaseError(
+          "works_list",
+          "Impossible de charger les langues des exemplaires possédés",
+          ownedCopiesError,
+        );
+      }
+      const ownedLanguagesByWork = groupOwnedLanguagesByWork(editions, ownedCopies);
 
       const publicationYearByWork = new Map<string, number>();
       for (const edition of editions) {
@@ -566,6 +617,7 @@ Deno.serve(async (req) => {
         works: works.map((work) => ({
           ...work,
           publication_year: publicationYearByWork.get(work.id) ?? null,
+          owned_languages: ownedLanguagesByWork.get(work.id) || [],
           personal_rating: personalRatingByWork.get(work.id) ?? null,
           authors: authorsByWork.get(work.id) || [],
           tags: tagsByWork.get(work.id) || [],

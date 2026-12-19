@@ -1061,9 +1061,12 @@ test("tag editor offers exactly the four confirmed categories", () => {
   assert.doesNotMatch(tagEditor, /value="(?:author|topic|location)"/);
 });
 
-test("work list loads existing publication years and latest personal ratings", () => {
+test("work list loads edition years, possessed-copy languages, and latest personal ratings", () => {
   const list = actionBlock("works_list");
-  assert.match(list, /\.from\("editions"\)\.select\("work_id, publication_year"\)/);
+  assert.match(list, /\.from\("editions"\)\s*\.select\("id, work_id, publication_year, language"\)/);
+  assert.match(list, /\.from\("copies"\)\s*\.select\("edition_id"\)\s*\.in\("edition_id", editionIds\)\s*\.eq\("ownership_status", "owned"\)/);
+  assert.match(list, /groupOwnedLanguagesByWork\(editions, ownedCopies\)/);
+  assert.match(list, /owned_languages: ownedLanguagesByWork\.get\(work\.id\) \|\| \[\]/);
   assert.match(list, /\.from\("reading_sessions"\)\s*\.select\("id, work_id, rating, created_at"\)/);
   assert.match(list, /\.order\("created_at", \{ ascending: false \}\)/);
   assert.match(list, /publication_year: publicationYearByWork\.get\(work\.id\) \?\? null/);
@@ -1073,6 +1076,59 @@ test("work list loads existing publication years and latest personal ratings", (
   assert.match(actionBlock("works_list"), /\.select\("[^"]*original_publication_year/);
   assert.match(frontend, /original_publication_year: Number\.isInteger\(work\.original_publication_year\)/);
   assert.match(frontend, /personal_rating: typeof work\.personal_rating === "number"/);
+});
+
+test("owned edition languages are trimmed, deduplicated, and exclude missing or unowned languages", () => {
+  const groupingFunction = edgeFunctionBlock("groupOwnedLanguagesByWork")
+    .replace(
+      /editions: EditionLanguageRow\[\],\s*ownedCopies: OwnedCopyEditionRow\[\]/,
+      "editions, ownedCopies",
+    )
+    .replace(/\): Map<string, string\[\]>/, ")")
+    .replace(/new Map<string, Set<string>>\(\)/, "new Map()")
+    .replace(/new Set<string>\(\)/g, "new Set()");
+  const groupOwnedLanguagesByWork = runInNewContext(
+    `${groupingFunction}; groupOwnedLanguagesByWork`,
+  );
+  const grouped = groupOwnedLanguagesByWork([
+    { id: "edition-fr", work_id: "owned", language: " Français " },
+    { id: "edition-en", work_id: "owned", language: "English" },
+    { id: "edition-fr-copy", work_id: "owned", language: "Français" },
+    { id: "edition-blank", work_id: "blank", language: "   " },
+    { id: "edition-null", work_id: "missing", language: null },
+    { id: "edition-unowned", work_id: "unowned", language: "Deutsch" },
+  ], [
+    { edition_id: "edition-fr" },
+    { edition_id: "edition-en" },
+    { edition_id: "edition-fr-copy" },
+    { edition_id: "edition-fr" },
+    { edition_id: "edition-blank" },
+    { edition_id: "edition-null" },
+  ]);
+  const languagesByWork = Array.from(grouped, ([workId, languages]) => [
+    workId,
+    Array.from(languages),
+  ]);
+  assert.deepEqual(languagesByWork, [["owned", ["English", "Français"]]]);
+  assert.equal(grouped.has("unowned"), false);
+  assert.match(actionBlock("works_list"), /\.eq\("ownership_status", "owned"\)/);
+});
+
+test("work normalization uses owned languages only and preserves original language separately", () => {
+  const normalize = runInNewContext(`${functionBlock("normalizeWork")}; normalizeWork`);
+  const normalized = normalize({
+    id: "work",
+    original_language: "Allemand",
+    owned_languages: [" Français ", "English", "Français", "", null, 3],
+  });
+  assert.equal(normalized.original_language, "Allemand");
+  assert.deepEqual(Array.from(normalized.owned_languages), ["English", "Français"]);
+
+  const noOwnedLanguages = normalize({
+    id: "unowned",
+    original_language: "Allemand",
+  });
+  assert.deepEqual(Array.from(noOwnedLanguages.owned_languages), []);
 });
 
 test("internal sort-selection explanations are not exposed in the public interface", () => {
@@ -1189,11 +1245,11 @@ test("sorting is applied after current filters without reloading the library", (
     }
   };
   const filteredWorks = [
-    { id: "z", title: "Rose Zèbre", work_type: "Roman", is_priority: true, authors: [], tags: [] },
-    { id: "a", title: "Rose Alpha", work_type: "Roman", is_priority: true, authors: [], tags: [] },
-    { id: "type", title: "Rose Beta", work_type: "Essai", is_priority: true, authors: [], tags: [] },
-    { id: "priority", title: "Rose Gamma", work_type: "Roman", is_priority: false, authors: [], tags: [] },
-    { id: "query", title: "Autre œuvre", work_type: "Roman", is_priority: true, authors: [], tags: [] }
+    { id: "z", title: "Rose Zèbre", work_type: "Roman", is_priority: true, original_language: "Italien", owned_languages: ["Français", "English"], authors: [], tags: [] },
+    { id: "a", title: "Rose Alpha", work_type: "Roman", is_priority: true, original_language: "Allemand", owned_languages: [], authors: [], tags: [] },
+    { id: "type", title: "Rose Beta", work_type: "Essai", is_priority: true, owned_languages: [], authors: [], tags: [] },
+    { id: "priority", title: "Rose Gamma", work_type: "Roman", is_priority: false, owned_languages: [], authors: [], tags: [] },
+    { id: "query", title: "Autre œuvre", work_type: "Roman", is_priority: true, owned_languages: [], authors: [], tags: [] }
   ];
   const renderFiltered = runInNewContext(
     `${functionBlock("sortWorks")}\n${functionBlock("renderWorks")}; renderWorks`,
@@ -1215,6 +1271,9 @@ test("sorting is applied after current filters without reloading the library", (
     Array.from(controls.workGrid.innerHTML.matchAll(/data-work-select="([^"]+)"/g), (match) => match[1]),
     ["a", "z"],
   );
+  assert.match(controls.workGrid.innerHTML, /class="badge">Français<\/span>/);
+  assert.match(controls.workGrid.innerHTML, /class="badge">English<\/span>/);
+  assert.doesNotMatch(controls.workGrid.innerHTML, /Allemand|Italien/);
   const sortOptions = html.slice(html.indexOf('id="workSort"'), html.indexOf("</select>", html.indexOf('id="workSort"')));
   assert.equal((sortOptions.match(/<option\b/g) || []).length, 13);
   assert.match(sortOptions, /value="original-publication-asc">Année de publication originale \(croissante\)/);
@@ -1289,13 +1348,13 @@ test("possession and reading filters combine with search and sorting", () => {
     }
   };
   const filteredWorks = [
-    { id: "owned-unread", title: "Rose Zèbre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, authors: [], tags: [] },
-    { id: "owned-read", title: "Rose Alpha", work_type: "Roman", is_priority: false, is_owned: true, is_read: true, authors: [], tags: [] },
-    { id: "not-owned-unread", title: "Rose Beta", work_type: "Roman", is_priority: false, is_owned: false, is_read: false, authors: [], tags: [] },
-    { id: "not-owned-read", title: "Rose Gamma", work_type: "Roman", is_priority: false, is_owned: false, is_read: true, authors: [], tags: [] },
-    { id: "unknown", title: "Rose Delta", work_type: "Roman", is_priority: false, is_owned: null, is_read: null, is_consulted: false, authors: [], tags: [] },
-    { id: "consulted", title: "Rose Epsilon", work_type: "Roman", is_priority: false, is_owned: false, is_read: null, is_consulted: true, authors: [], tags: [] },
-    { id: "other-search", title: "Autre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, authors: [], tags: [] }
+    { id: "owned-unread", title: "Rose Zèbre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, owned_languages: ["Français"], authors: [], tags: [] },
+    { id: "owned-read", title: "Rose Alpha", work_type: "Roman", is_priority: false, is_owned: true, is_read: true, owned_languages: ["English"], authors: [], tags: [] },
+    { id: "not-owned-unread", title: "Rose Beta", work_type: "Roman", is_priority: false, is_owned: false, is_read: false, original_language: "Espagnol", owned_languages: [], authors: [], tags: [] },
+    { id: "not-owned-read", title: "Rose Gamma", work_type: "Roman", is_priority: false, is_owned: false, is_read: true, owned_languages: [], authors: [], tags: [] },
+    { id: "unknown", title: "Rose Delta", work_type: "Roman", is_priority: false, is_owned: null, is_read: null, is_consulted: false, owned_languages: [], authors: [], tags: [] },
+    { id: "consulted", title: "Rose Epsilon", work_type: "Roman", is_priority: false, is_owned: false, is_read: null, is_consulted: true, owned_languages: [], authors: [], tags: [] },
+    { id: "other-search", title: "Autre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, owned_languages: [], authors: [], tags: [] }
   ];
   const context = {
     $: (id) => controls[id],
