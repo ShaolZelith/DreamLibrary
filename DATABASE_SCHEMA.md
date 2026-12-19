@@ -6,7 +6,7 @@ Les faits décrits comme confirmés ci-dessous proviennent des résultats d’in
 
 Cette documentation décrit les objets retournés par l’inspection de `public`; elle ne permet pas de conclure sur les autres schémas. Les définitions de colonnes et de contraintes sont des résultats de catalogue, pas un script de migration `CREATE TABLE`.
 
-La migration [`20261028163208_add_bidirectional_work_relations.sql`](./supabase/migrations/20261028163208_add_bidirectional_work_relations.sql) ajoute `work_relations.is_bidirectional` avec la valeur `false` par défaut, préservant ainsi le sens actuel des relations existantes. Les snapshots ci-dessus reflètent l’inspection antérieure à cette migration; ils ne sont pas une preuve de son application à une base.
+La migration [`20261028163208_add_bidirectional_work_relations.sql`](./supabase/migrations/20261028163208_add_bidirectional_work_relations.sql) ajoute `work_relations.is_bidirectional` avec la valeur `false` par défaut, préservant ainsi le sens actuel des relations existantes. La migration [`20261219103800_add_consulted_reading_status.sql`](./supabase/migrations/20261219103800_add_consulted_reading_status.sql) ajoute `works.is_consulted`, valeur `false` par défaut, et interdit de marquer une œuvre à la fois comme consultée et lue/non lue. Les snapshots ci-dessus reflètent l’inspection antérieure à ces migrations; ils ne sont pas une preuve de leur application à une base.
 
 ## État des tables vérifiées
 
@@ -149,9 +149,10 @@ Les colonnes, types SQL, nullabilité et valeurs par défaut ci-dessous reprodui
 | `is_priority` | `boolean` (`bool`) | NOT NULL | `false` |
 | `created_at` | `timestamp with time zone` (`timestamptz`) | NOT NULL | `now()` |
 | `is_read` | `boolean` (`bool`) | **nullable** | aucun |
+| `is_consulted` | `boolean` (`bool`) | NOT NULL | `false` (migration) |
 | `is_owned` | `boolean` (`bool`) | **nullable** | aucun |
 
-Ainsi, `works.is_read` et `works.is_owned` sont des booléens qui acceptent `NULL`. `NULL` peut représenter un statut non renseigné; il n’est pas remplacé par une valeur par défaut dans le schéma retourné.
+`works.is_read` et `works.is_owned` sont des booléens qui acceptent `NULL`. `is_consulted` est un booléen non nullable ajouté par migration. Après migration, les états de lecture sont : Lu (`is_read = true`, `is_consulted = false`), Non lu (`is_read = false`, `is_consulted = false`), Consulté (`is_read = NULL`, `is_consulted = true`) et non renseigné (`is_read = NULL`, `is_consulted = false`). La contrainte `works_reading_status_valid` interdit `is_consulted = true` si `is_read` n’est pas `NULL`.
 
 ### Lecture fonctionnelle des colonnes
 
@@ -235,6 +236,7 @@ Les actions `CASCADE` suppriment les lignes dépendantes concernées; `SET NULL`
 | `tags.tag_category_valid` | `CHECK (category = ANY (ARRAY['genre'::text, 'theme'::text, 'place'::text, 'period'::text]))` |
 | `work_relations.relation_not_self` | `CHECK (source_work_id <> target_work_id)` |
 | `work_relations.relation_type_valid` | `CHECK (relation_type = ANY (ARRAY['same_subject'::text, 'complements'::text, 'contradicts'::text, 'criticizes'::text, 'alternative_view'::text]))` |
+| `works.works_reading_status_valid` | `CHECK (NOT is_consulted OR is_read IS NULL)` (migration) |
 
 ## Index
 

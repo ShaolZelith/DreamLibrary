@@ -29,6 +29,13 @@ const bidirectionalRelationsMigration = readFileSync(
   ),
   "utf8",
 );
+const consultedReadingStatusMigration = readFileSync(
+  new URL(
+    "../supabase/migrations/20261219103800_add_consulted_reading_status.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const frontend = readFileSync(new URL("../script.js", import.meta.url), "utf8");
 const stylesheet = readFileSync(new URL("../style.css", import.meta.url), "utf8");
@@ -101,6 +108,7 @@ test("works_list reads confirmed work, author, and tag-link columns", () => {
   assert.match(actionBlock("works_list"), /\.from\("work_tags"\)/);
   assert.match(actionBlock("works_list"), /\.from\("tags"\)/);
   assert.doesNotMatch(actionBlock("works_list"), /\.from\("tags"\)\s*\.select\([^)]*work_id/);
+  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_consulted, is_owned, created_at"\)/);
 });
 
 test("works_detail follows edition-to-copy and work-tag foreign keys", () => {
@@ -411,16 +419,48 @@ test("the provided image is the default cover while explicit cover URLs are pres
   assert.match(frontend, /img\.classList\.add\("is-default-cover"\)/);
 });
 
-test("status writes preserve boolean true, false, and null", () => {
-  const validator = edgeFunction.slice(
-    edgeFunction.indexOf("function hasValidWorkStatuses"),
-    edgeFunction.indexOf("interface WorkAuthorInput"),
+test("reading-status writes preserve all four valid states and reject contradictory values", () => {
+  const validationFunctions = [
+    edgeFunctionBlock("cleanWork"),
+    edgeFunctionBlock("hasValidWorkStatuses"),
+  ].join("\n")
+    .replace(/:\s*Record<string, unknown>/g, "")
+    .replace(/\): boolean/g, ")");
+  const { cleanWork, hasValidWorkStatuses } = runInNewContext(
+    `${validationFunctions}; ({ cleanWork, hasValidWorkStatuses })`,
+    {
+      allowedWorkFields: [
+        "title", "summary", "cover_url", "original_language", "work_type",
+        "is_priority", "is_read", "is_consulted", "is_owned",
+      ],
+    },
   );
-  assert.match(validator, /value\[field\] === null/);
-  assert.match(validator, /typeof value\[field\] === "boolean"/);
+  const validStates = [
+    { is_read: true, is_consulted: false, is_owned: null },
+    { is_read: false, is_consulted: false, is_owned: null },
+    { is_read: null, is_consulted: true, is_owned: null },
+    { is_read: null, is_consulted: false, is_owned: null },
+  ];
+  for (const status of validStates) {
+    const work = { title: "Test", ...status };
+    assert.equal(hasValidWorkStatuses(work, true), true, JSON.stringify(status));
+    assert.deepEqual({ ...cleanWork(work) }, work);
+  }
+  assert.equal(hasValidWorkStatuses({
+    is_read: true,
+    is_consulted: true,
+    is_owned: null,
+  }, true), false);
+  assert.equal(hasValidWorkStatuses({
+    is_read: null,
+    is_consulted: null,
+    is_owned: null,
+  }, true), false);
   assert.match(actionBlock("works_create"), /hasValidWorkStatuses\(work, true\)/);
   assert.match(actionBlock("works_update"), /hasValidWorkStatuses\(work, true\)/);
-  assert.match(edgeFunction, /"is_read", "is_owned"/);
+  assert.match(edgeFunction, /"is_read", "is_consulted", "is_owned"/);
+  assert.match(consultedReadingStatusMigration, /ADD COLUMN is_consulted boolean NOT NULL DEFAULT false/);
+  assert.match(consultedReadingStatusMigration, /CHECK \(NOT is_consulted OR is_read IS NULL\)/);
 });
 
 test("author associations use the confirmed relationship and conflict key", () => {
@@ -734,7 +774,7 @@ test("database schema errors are not converted to empty optional results", () =>
 
 test("work editor exposes every persisted business field from the schema", () => {
   const workFormFields = [
-    ["works", ["title", "summary", "cover_url", "original_language", "work_type", "is_priority", "is_read", "is_owned"]],
+    ["works", ["title", "summary", "cover_url", "original_language", "work_type", "is_priority", "is_read", "is_consulted", "is_owned"]],
     ["work_authors", ["role", "position"]],
     ["editions", ["isbn", "publisher", "publication_year", "language", "format", "pages"]],
     ["copies", ["ownership_status", "location_id", "condition", "acquired_at", "notes"]],
@@ -744,7 +784,11 @@ test("work editor exposes every persisted business field from the schema", () =>
   ];
   for (const [table, columns] of workFormFields) {
     for (const column of columns) {
-      assert.equal(hasColumn(table, column), true, `${table}.${column} exists in the schema`);
+      if (table === "works" && column === "is_consulted") {
+        assert.match(consultedReadingStatusMigration, /ADD COLUMN is_consulted boolean NOT NULL DEFAULT false/);
+      } else {
+        assert.equal(hasColumn(table, column), true, `${table}.${column} exists in the schema`);
+      }
       if (table === "works") {
         const inputId = {
           cover_url: "coverUrl",
@@ -765,7 +809,17 @@ test("work editor exposes every persisted business field from the schema", () =>
   }
   assert.match(frontend, /summary: serializeRichText\(\$\("summary"\)\.innerHTML\)/);
   assert.match(frontend, /is_owned: selectedBoolean/);
-  assert.match(frontend, /is_read: selectedBoolean/);
+  assert.match(frontend, /is_read: \$\("is_consulted"\)\.checked \? null : selectedBoolean/);
+  assert.match(frontend, /is_consulted: \$\("is_consulted"\)\.checked/);
+  assert.match(html, /id="is_consulted" type="checkbox"> Consulté/);
+  const detailStatusBadges = frontend.slice(
+    frontend.indexOf("const statusBadges = ["),
+    frontend.indexOf("const knownWorkFields", frontend.indexOf("const statusBadges = [")),
+  );
+  assert.match(detailStatusBadges, /work\.is_consulted \? '<span class="badge consulted">Consulté<\/span>' : ""/);
+  assert.match(functionBlock("renderWorks"), /work\.is_consulted \? '<span class="badge consulted">Consulté<\/span>' : ""/);
+  assert.match(stylesheet, /\.badge\.consulted\s*\{/);
+  assert.match(frontend, /id !== event\.target\.id\) \$\(id\)\.checked = false/);
 });
 
 test("related form is prefilled from works_detail and persists on create and edit", () => {
@@ -1125,7 +1179,7 @@ test("all six work filters have visible labels within the existing grid controls
   assert.match(stylesheet, /\.filters\s*\{\s*grid-template-columns: 1fr/);
 });
 
-test("possession and reading filters expose the persisted nullable work flags", () => {
+test("possession and reading filters expose persisted work flags", () => {
   for (const column of ["is_owned", "is_read"]) {
     assert.equal(hasColumn("works", column), true, column);
     const schemaRow = columnsSnapshot.split(/\r?\n/).find((line) => {
@@ -1134,7 +1188,8 @@ test("possession and reading filters expose the persisted nullable work flags", 
     });
     assert.equal(schemaRow.split("|").map((field) => field.trim())[6], "YES");
   }
-  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_owned, created_at"\)/);
+  assert.match(consultedReadingStatusMigration, /ADD COLUMN is_consulted boolean NOT NULL DEFAULT false/);
+  assert.match(actionBlock("works_list"), /\.select\("[^"]*is_read, is_consulted, is_owned, created_at"\)/);
 
   const ownershipFilter = html.slice(
     html.indexOf('id="ownershipFilter"'),
@@ -1151,6 +1206,8 @@ test("possession and reading filters expose the persisted nullable work flags", 
   assert.match(readingFilter, /<option value="all">Tous les états<\/option>/);
   assert.match(readingFilter, /<option value="true">Lu<\/option>/);
   assert.match(readingFilter, /<option value="false">Non lu<\/option>/);
+  assert.match(readingFilter, /<option value="consulted">Consulté<\/option>/);
+  assert.match(frontend, /readingStatus === "consulted"[\s\S]*?work\.is_consulted === true/);
 });
 
 test("possession and reading filters combine with search and sorting", () => {
@@ -1174,7 +1231,8 @@ test("possession and reading filters combine with search and sorting", () => {
     { id: "owned-read", title: "Rose Alpha", work_type: "Roman", is_priority: false, is_owned: true, is_read: true, authors: [], tags: [] },
     { id: "not-owned-unread", title: "Rose Beta", work_type: "Roman", is_priority: false, is_owned: false, is_read: false, authors: [], tags: [] },
     { id: "not-owned-read", title: "Rose Gamma", work_type: "Roman", is_priority: false, is_owned: false, is_read: true, authors: [], tags: [] },
-    { id: "unknown", title: "Rose Delta", work_type: "Roman", is_priority: false, is_owned: null, is_read: null, authors: [], tags: [] },
+    { id: "unknown", title: "Rose Delta", work_type: "Roman", is_priority: false, is_owned: null, is_read: null, is_consulted: false, authors: [], tags: [] },
+    { id: "consulted", title: "Rose Epsilon", work_type: "Roman", is_priority: false, is_owned: false, is_read: null, is_consulted: true, authors: [], tags: [] },
     { id: "other-search", title: "Autre", work_type: "Roman", is_priority: false, is_owned: true, is_read: false, authors: [], tags: [] }
   ];
   const context = {
@@ -1208,6 +1266,16 @@ test("possession and reading filters combine with search and sorting", () => {
   assert.deepEqual(visibleIds(), ["not-owned-read"]);
 
   controls.ownershipFilter.value = "all";
+  controls.readingStatusFilter.value = "consulted";
+  controls.ownershipFilter.value = "false";
+  controls.workSort.value = "title-desc";
+  render();
+  assert.deepEqual(visibleIds(), ["consulted"]);
+  assert.match(controls.workGrid.innerHTML, /class="badge consulted">Consulté/);
+
+  controls.ownershipFilter.value = "all";
+  controls.workSort.value = "title-asc";
+  controls.readingStatusFilter.value = "all";
   controls.readingStatusFilter.value = "false";
   render();
   assert.deepEqual(visibleIds(), ["other-search", "not-owned-unread", "owned-unread"]);

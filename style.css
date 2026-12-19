@@ -566,6 +566,11 @@ main {
   color: #985c18;
 }
 
+.badge.consulted {
+  background: #e8e2f2;
+  color: #654b86;
+}
+
 .work-details {
   display: grid;
   gap: 18px;

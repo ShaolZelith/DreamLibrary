@@ -13,7 +13,7 @@ const allowedFields = [
 
 const allowedWorkFields = [
   "title", "summary", "cover_url", "original_language", "work_type", "is_priority",
-  "is_read", "is_owned",
+  "is_read", "is_consulted", "is_owned",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,10 +36,15 @@ function hasValidWorkStatuses(
   value: Record<string, unknown>,
   requireStatuses = false,
 ): boolean {
-  return ["is_read", "is_owned"].every((field) =>
+  const validNullableStatuses = ["is_read", "is_owned"].every((field) =>
     (field in value || !requireStatuses) &&
       (!(field in value) || value[field] === null || typeof value[field] === "boolean")
   );
+  const validConsultedStatus =
+    ("is_consulted" in value || !requireStatuses) &&
+    (!("is_consulted" in value) || typeof value.is_consulted === "boolean");
+  return validNullableStatuses && validConsultedStatus &&
+    (value.is_consulted !== true || value.is_read === null);
 }
 
 interface WorkAuthorInput {
@@ -410,7 +415,7 @@ Deno.serve(async (req) => {
     if (action === "works_list") {
       const { data: works, error: worksError } = await supabase
         .from("works")
-        .select("id, title, summary, cover_url, original_language, work_type, is_priority, is_read, is_owned, created_at")
+        .select("id, title, summary, cover_url, original_language, work_type, is_priority, is_read, is_consulted, is_owned, created_at")
         .order("created_at", { ascending: false });
 
       if (worksError) {
@@ -1045,7 +1050,7 @@ Deno.serve(async (req) => {
       }
       if (!hasValidWorkStatuses(work, true)) {
         return reply({
-          error: "Les statuts de lecture et de possession doivent être fournis comme booléens ou null",
+          error: "Les statuts de lecture et de possession sont invalides",
         }, 400);
       }
 
@@ -1065,7 +1070,7 @@ Deno.serve(async (req) => {
       }
       if (!hasValidWorkStatuses(work, true)) {
         return reply({
-          error: "Les statuts de lecture et de possession doivent être fournis comme booléens ou null",
+          error: "Les statuts de lecture et de possession sont invalides",
         }, 400);
       }
 

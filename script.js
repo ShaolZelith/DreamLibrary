@@ -252,6 +252,7 @@ function normalizeWork(work) {
     work_type: work.work_type || "",
     is_priority: Boolean(work.is_priority),
     is_read: typeof work.is_read === "boolean" ? work.is_read : null,
+    is_consulted: work.is_consulted === true,
     is_owned: typeof work.is_owned === "boolean" ? work.is_owned : null,
     created_at: work.created_at || null,
     publication_year: Number.isInteger(work.publication_year)
@@ -1166,11 +1167,12 @@ function renderWorkDetails(details) {
     work.is_owned === true ? '<span class="badge owned">Possédé</span>' : "",
     work.is_owned === false ? '<span class="badge not-owned">Non possédé</span>' : "",
     work.is_read === true ? '<span class="badge read">Lu</span>' : "",
-    work.is_read === false ? '<span class="badge not-read">Non lu</span>' : ""
+    work.is_read === false ? '<span class="badge not-read">Non lu</span>' : "",
+    work.is_consulted ? '<span class="badge consulted">Consulté</span>' : ""
   ].filter(Boolean).join("");
   const knownWorkFields = [
     "id", "title", "summary", "cover_url", "original_language", "work_type",
-    "is_priority", "is_owned", "is_read", "authors", "tags"
+    "is_priority", "is_owned", "is_read", "is_consulted", "authors", "tags"
   ];
   const general = [];
   if (work.original_language) general.push(["Langue originale", work.original_language]);
@@ -1454,7 +1456,10 @@ function renderWorks() {
     const matchesOwnership =
       ownership === "all" || work.is_owned === (ownership === "true");
     const matchesReadingStatus =
-      readingStatus === "all" || work.is_read === (readingStatus === "true");
+      readingStatus === "all" ||
+      (readingStatus === "consulted"
+        ? work.is_consulted === true
+        : work.is_read === (readingStatus === "true"));
     return matchesQuery && matchesType && matchesPriority &&
       matchesOwnership && matchesReadingStatus;
   }), $("workSort").value);
@@ -1496,6 +1501,7 @@ function renderWorks() {
             ${work.is_owned === false ? '<span class="badge not-owned">Non possédé</span>' : ""}
             ${work.is_read === true ? '<span class="badge read">Lu</span>' : ""}
             ${work.is_read === false ? '<span class="badge not-read">Non lu</span>' : ""}
+            ${work.is_consulted ? '<span class="badge consulted">Consulté</span>' : ""}
             ${work.tags.map(displayName).filter(Boolean).map((tag) => `<span class="badge">${escapeHTML(tag)}</span>`).join("")}
           </div>
         </div>
@@ -1556,6 +1562,7 @@ function renderWorkEditor(mode, work = null, details = null) {
   $("is_not_owned").checked = work?.is_owned === false;
   $("is_read").checked = work?.is_read === true;
   $("is_not_read").checked = work?.is_read === false;
+  $("is_consulted").checked = work?.is_consulted === true;
   setRelatedEditorData(details || { work });
   selectedAuthors = (work?.authors || []).map((author, index) => ({
     id: author.id,
@@ -1911,7 +1918,8 @@ document.addEventListener("submit", async (event) => {
     work_type: $("workType").value.trim() || null,
     is_priority: $("isPriority").checked,
     is_owned: selectedBoolean("is_owned", "is_not_owned"),
-    is_read: selectedBoolean("is_read", "is_not_read")
+    is_read: $("is_consulted").checked ? null : selectedBoolean("is_read", "is_not_read"),
+    is_consulted: $("is_consulted").checked
   };
   const relatedToSave = readRelatedEditorFromDom();
   const id = $("workId").value;
@@ -2036,7 +2044,8 @@ document.addEventListener("submit", async (event) => {
     if (
       !savedWork ||
       savedWork.is_owned !== work.is_owned ||
-      savedWork.is_read !== work.is_read
+      savedWork.is_read !== work.is_read ||
+      savedWork.is_consulted !== work.is_consulted
     ) {
       $("editorMessage").textContent =
         "Le livre est enregistré, mais les statuts relus ne correspondent pas aux choix envoyés. Vérifie le déploiement de l’Edge Function.";
@@ -2137,6 +2146,11 @@ document.addEventListener("change", (event) => {
   ]) {
     if (event.target.id === positiveId && event.target.checked) $(negativeId).checked = false;
     if (event.target.id === negativeId && event.target.checked) $(positiveId).checked = false;
+  }
+  if (["is_read", "is_not_read", "is_consulted"].includes(event.target.id) && event.target.checked) {
+    for (const id of ["is_read", "is_not_read", "is_consulted"]) {
+      if (id !== event.target.id) $(id).checked = false;
+    }
   }
 });
 
